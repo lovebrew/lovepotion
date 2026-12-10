@@ -1,14 +1,38 @@
-#include "common/Color.hpp"
 #include "common/Exception.hpp"
 #include "common/math.hpp"
 
 #include "modules/image/magpie/TileImage.hpp"
 
+#include <algorithm>
+#include <bit>
 #include <cstring>
 #include <memory>
 
 namespace love
 {
+    unsigned TileImage::indexOfTile(const unsigned int width, const unsigned int x, const unsigned int y)
+    {
+        const auto tile_x = x / 8;
+        const auto tile_y = y / 8;
+
+        const auto subtile_x = x % 8;
+        const auto subtile_y = y % 8;
+
+        return ((width / 8u) * tile_y + tile_x) * 64u + COORDINATES[subtile_y * 8u + subtile_x];
+    }
+
+    size_t TileImage::getNextTextureSize(int x)
+    {
+        auto size = std::clamp<size_t>(x, LOVE_TEX3DS_MIN, LOVE_TEX3DS_MAX);
+        return std::bit_ceil(size);
+    }
+
+    bool TileImage::validate(int width, int height)
+    {
+        auto [lo, hi] = std::minmax(width, height);
+        return (hi > (int)LOVE_TEX3DS_MAX || lo < (int)LOVE_TEX3DS_MIN);
+    }
+
     void TileImage::deletePixelBuffer(void* memory)
     {
         delete[] (uint8_t*)memory;
@@ -21,19 +45,18 @@ namespace love
 
     void TileImage::tile(FormatHandler::DecodedImage& image, void (*freeSource)(void*))
     {
-        const auto width  = static_cast<size_t>(image.width);
-        const auto height = static_cast<size_t>(image.height);
+        const auto width  = image.width;
+        const auto height = image.height;
         std::unique_ptr<uint8_t, void (*)(void*)> sourceData(image.data, freeSource);
 
-        if (width > LOVE_TEX3DS_MAX || height > LOVE_TEX3DS_MAX)
-            throw love::Exception("Texture dimensions exceed 3DS limits.");
-        else if (width < LOVE_TEX3DS_MIN || height < LOVE_TEX3DS_MIN)
-            throw love::Exception("Texture dimensions are too small.");
+        if (!TileImage::validate(width, height))
+            throw love::Exception("Texture dimensions not within [8, 1024]");
 
         // swap color channels
         size_t imageSize = image.size / 4;
-        for (size_t i = 0; i < imageSize; i++) {
-            unsigned char *p = image.data + 4 * i;
+        for (size_t i = 0; i < imageSize; i++)
+        {
+            unsigned char* p = image.data + 4 * i;
             unsigned char r = p[0], g = p[1], b = p[2], a = p[3];
             p[0] = a;
             p[1] = b;
@@ -42,37 +65,75 @@ namespace love
         }
 
         // tile
-        const auto tiledSize = love::getPixelFormatSliceSize(image.format, image.width, image.height, true);
-        auto* tiledData = new uint8_t[tiledSize] {};
-        auto widthPo2 = NextPo2(image.width);
+        const auto tiledSize = love::getPixelFormatSliceSize(image.format, width, height);
+        uint8_t* data        = nullptr;
 
-        for (int y = 0; y < image.height; y++)
+        try
         {
-            for (int x = 0; x < image.width; x++)
+            data = new uint8_t[tiledSize] {};
+        }
+        catch (std::bad_alloc&)
+        {
+            throw love::Exception(E_OUT_OF_MEMORY);
+        }
+
+        auto widthPo2 = TileImage::getNextTextureSize(width);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
             {
-                const auto* source = (const uint32_t*)sourceData.get() + y * image.width + x;
-                *colorFromTile<uint32_t>(tiledData, widthPo2, x, y) = *source;
+                const auto* source = (const uint32_t*)sourceData.get() + y * width + x;
+                *TileImage::getColor<uint32_t>(data, widthPo2, x, y) = *source;
             }
         }
 
-        image.data = tiledData;
+        image.data = data;
     }
 
     std::unique_ptr<uint8_t[]> TileImage::untile(const FormatHandler::DecodedImage& image)
     {
-        const auto widthPo2 = NextPo2(image.width);
-        auto linearData = std::make_unique<uint8_t[]>(image.size);
+        auto width  = image.width;
+        auto height = image.height;
 
-        for (int y = 0; y < image.height; y++)
+        const auto widthPo2 = TileImage::getNextTextureSize(width);
+        auto data           = std::make_unique<uint8_t[]>(image.size);
+
+        for (int y = 0; y < height; y++)
         {
-            for (int x = 0; x < image.width; x++)
+            for (int x = 0; x < width; x++)
             {
-                const auto* tiled = colorFromTile<uint32_t>(image.data, widthPo2, x, y);
-                auto* pixel = linearData.get() + (y * image.width + x) * 4;
+                const auto* tiled = TileImage::getColor<uint32_t>(image.data, widthPo2, x, y);
+                auto* pixel       = data.get() + (y * width + x) * 4;
                 std::memcpy(pixel, tiled, 4);
             }
         }
 
-        return linearData;
+        return data;
+    }
+
+    void TileImage::copy(void* destination, const void* buffer, int width, int height, int bpp)
+    {
+        if (width % 8 != 0 || height % 8 != 0)
+            throw love::Exception("Copying tiled data only supports sizes that are multiples of 8.");
+
+        const auto nextWidth = TileImage::getNextTextureSize(width);
+        const auto* source   = (const uint8_t*)buffer;
+        auto* dest           = (uint8_t*)destination;
+
+        if (width == (int)nextWidth)
+            std::memcpy(dest, source, (size_t)width * height * bpp);
+        else
+        {
+            const auto srcRow = width * 8 * bpp;
+            const auto dstRow = nextWidth * 8 * bpp;
+
+            for (int row = 0; row < height; row += 8)
+            {
+                std::memcpy(dest, source, srcRow);
+                source += srcRow;
+                dest += dstRow;
+            }
+        }
     }
 } // namespace love

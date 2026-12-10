@@ -1,9 +1,11 @@
 #include "common/Console.hpp"
 #include "common/math.hpp"
 
+#include "common/pixelformat.hpp"
 #include "modules/filesystem/physfs/Filesystem.hpp"
 #include "modules/image/Image.hpp"
 #include "modules/image/ImageData.hpp"
+#include "modules/image/magpie/TileImage.hpp"
 
 #define E_PIXELFORMAT_NOT_SUPPORTED "ImageData does not support the {:s} pixel format."
 #define E_LOVE_IMAGE_NOT_LOADED     "love.image must be loaded in order to {:s} an ImageData."
@@ -88,21 +90,8 @@ namespace love
         {
             if constexpr (Console::is(Console::CTR))
             {
-                switch (format)
-                {
-                    case PIXELFORMAT_RGB565_UNORM:
-                    case PIXELFORMAT_RGB5A1_UNORM:
-                    case PIXELFORMAT_RGBA4_UNORM:
-                        this->copyBytesTiled<uint16_t>(data, width, height);
-                        break;
-                    case PIXELFORMAT_LA8_UNORM:
-                        this->copyBytesTiled<uint8_t>(data, width, height);
-                        break;
-                    case PIXELFORMAT_RGBA8_UNORM:
-                    default:
-                        this->copyBytesTiled<uint32_t>(data, width, height);
-                        break;
-                }
+                int bpp = love::getPixelFormatBlockSize(format);
+                TileImage::copy(this->data, data, width, height, bpp);
             }
             else
                 std::memcpy(this->data, data, dataSize);
@@ -535,7 +524,7 @@ namespace love
         if (Console::is(Console::CTR))
         {
             const auto _width = NextPo2(this->getWidth());
-            pixel             = (Pixel*)colorFromTile(this->data, _width, x, y);
+            pixel             = (Pixel*)TileImage::getColor(this->data, _width, x, y);
         }
         else
             pixel = (Pixel*)(this->data + ((y * this->width + x) * pixelSize));
@@ -559,7 +548,7 @@ namespace love
         if (Console::is(Console::CTR))
         {
             const auto _width = NextPo2(this->getWidth());
-            pixel             = (const Pixel*)colorFromTile(this->data, _width, x, y);
+            pixel             = (const Pixel*)TileImage::getColor(this->data, _width, x, y);
         }
         else
             pixel = (const Pixel*)(this->data + ((y * this->width + x) * pixelSize));
@@ -740,10 +729,10 @@ namespace love
                 for (int x_ = 0; x_ < std::min(sw, destWidth - dx); x_++)
                 {
                     Color color {};
-                    const auto* srcPixel = colorFromTile(source, NextPo2(srcWidth), sx + x_, sy + y_);
+                    const auto* srcPixel = TileImage::getColor(source, NextPo2(srcWidth), sx + x_, sy + y_);
                     getFunction((const Pixel*)srcPixel, color);
 
-                    auto* dstPixel = colorFromTile(dest, NextPo2(destWidth), dx + x_, dy + y_);
+                    auto* dstPixel = TileImage::getColor(dest, NextPo2(destWidth), dx + x_, dy + y_);
                     setFunction(color, (Pixel*)dstPixel);
                 }
             }

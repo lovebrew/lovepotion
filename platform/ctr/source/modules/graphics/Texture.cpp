@@ -2,6 +2,7 @@
 #include "modules/graphics/Graphics.hpp"
 
 #include "driver/display/citro3d.hpp"
+#include "modules/image/magpie/TileImage.hpp"
 
 #include <tex3ds.h>
 
@@ -257,8 +258,8 @@ namespace love
         {
             for (int x = 0; x < std::min(rect.w, width - rect.x); x++)
             {
-                const auto* sourcePixel = colorFromTile<T>(source, sourcePowerTwo, x, y);
-                auto* destPixel         = colorFromTile<T>(texture, destPowerTwo, rect.x + x, rect.y + y);
+                const auto* sourcePixel = TileImage::getColor<T>(source, sourcePowerTwo, x, y);
+                auto* destPixel = TileImage::getColor<T>(texture, destPowerTwo, rect.x + x, rect.y + y);
 
                 *destPixel = *sourcePixel;
             }

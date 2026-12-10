@@ -1,9 +1,7 @@
 #pragma once
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
-#include <string>
 
 namespace love
 {
@@ -140,31 +138,4 @@ namespace love
     using Color   = ColorT<float>;
     using Color32 = ColorT<uint8_t>;
     using ColorD  = ColorT<double>;
-
-    // clang-format off
-    constexpr uint32_t coordinates[0x40] = {
-        0,  1,  4,  5,  16, 17, 20, 21, 2,  3,  6,  7,  18,
-        19, 22, 23, 8,  9,  12, 13, 24, 25, 28, 29, 10, 11,
-        14, 15, 26, 27, 30, 31, 32, 33, 36, 37, 48, 49, 52,
-        53, 34, 35, 38, 39, 50, 51, 54, 55, 40, 41, 44, 45,
-        56, 57, 60, 61, 42, 43, 46, 47, 58, 59, 62, 63
-    };
-    // clang-format on
-
-    inline unsigned indexOfTile(const unsigned width, const unsigned x, const unsigned y)
-    {
-        const auto tile_x = x / 8;
-        const auto tile_y = y / 8;
-
-        const auto subtile_x = x % 8;
-        const auto subtile_y = y % 8;
-
-        return ((width / 8u) * tile_y + tile_x) * 64u + coordinates[subtile_y * 8u + subtile_x];
-    }
-
-    template<typename T = uint32_t>
-    inline T* colorFromTile(const void* data, const unsigned width, int x, int y)
-    {
-        return ((T*)data) + indexOfTile(width, x, y);
-    }
 } // namespace love

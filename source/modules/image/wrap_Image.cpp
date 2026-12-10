@@ -1,6 +1,8 @@
 #include "common/Console.hpp"
 #include "common/Data.hpp"
 
+#include "common/pixelformat.hpp"
+#include "modules/image/magpie/TileImage.hpp"
 #include "modules/image/wrap_CompressedImageData.hpp"
 #include "modules/image/wrap_Image.hpp"
 #include "modules/image/wrap_ImageData.hpp"
@@ -56,23 +58,12 @@ int Wrap_Image::newImageData(lua_State* L)
 
             if constexpr (Console::is(Console::CTR))
             {
+                // clang-format off
+                int bpp = love::getPixelFormatBlockSize(format);
                 luax_catchexcept(L, [&]() {
-                    switch (format)
-                    {
-                        case PIXELFORMAT_RGB565_UNORM:
-                        case PIXELFORMAT_RGB5A1_UNORM:
-                        case PIXELFORMAT_RGBA4_UNORM:
-                            imageData->copyBytesTiled<uint16_t>(bytes, width, height);
-                            break;
-                        case PIXELFORMAT_LA8_UNORM:
-                            imageData->copyBytesTiled<uint8_t>(bytes, width, height);
-                            break;
-                        case PIXELFORMAT_RGBA8_UNORM:
-                        default:
-                            imageData->copyBytesTiled<uint32_t>(bytes, width, height);
-                            break;
-                    }
+                    TileImage::copy(imageData->getData(), bytes, width, height, bpp);
                 });
+                // clang-format on
             }
             else
                 std::memcpy(imageData->getData(), bytes, imageData->getSize());

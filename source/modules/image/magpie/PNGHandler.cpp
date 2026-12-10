@@ -1,7 +1,25 @@
-#include "common/Color.hpp"
+/**
+ * Copyright (c) 2006-2026 LOVE Development Team
+ *
+ * This software is provided 'as-is', without any express or implied
+ * warranty.  In no event will the authors be held liable for any damages
+ * arising from the use of this software.
+ *
+ * Permission is granted to anyone to use this software for any purpose,
+ * including commercial applications, and to alter it and redistribute it
+ * freely, subject to the following restrictions:
+ *
+ * 1. The origin of this software must not be misrepresented; you must not
+ *    claim that you wrote the original software. If you use this software
+ *    in a product, an acknowledgment in the product documentation would be
+ *    appreciated but is not required.
+ * 2. Altered source versions must be plainly marked as such, and must not be
+ *    misrepresented as being the original software.
+ * 3. This notice may not be removed or altered from any source distribution.
+ **/
+
 #include "common/Exception.hpp"
 #include "common/math.hpp"
-#include <cstdlib>
 
 #include "modules/image/magpie/PNGHandler.hpp"
 
@@ -10,14 +28,9 @@
 #endif
 
 #include "lodepng.h"
-#include <cstddef>
-#include <libpng16/png.h>
 
-#include <zlib.h>
-
-#include <algorithm>
-#include <memory>
 #include <vector>
+#include <zlib.h>
 
 namespace love
 {
@@ -185,8 +198,7 @@ namespace love
 #endif
     }
 
-    FormatHandler::EncodedImage PNGHandler::encode(const DecodedImage& img,
-                                                   EncodedFormat encodedFormat) const
+    FormatHandler::EncodedImage PNGHandler::encode(const DecodedImage& img, EncodedFormat encodedFormat) const
     {
         if (!canEncode(img.format, encodedFormat))
             throw love::Exception("PNG encoder cannot encode to non-PNG format.");
@@ -214,8 +226,8 @@ namespace love
         {
             for (int x = 0; x < img.width; x++)
             {
-                const auto* tiled = (const uint8_t*)colorFromTile<uint32_t>(img.data, widthPo2, x, y);
-                auto* pixel = linearData.data() + (y * img.width + x) * 4;
+                const auto* tiled = (const uint8_t*)TileImage::getColor<uint32_t>(img.data, widthPo2, x, y);
+                auto* pixel       = linearData.data() + (y * img.width + x) * 4;
 
                 pixel[0] = tiled[3];
                 pixel[1] = tiled[2];
@@ -240,7 +252,7 @@ namespace love
                 throw love::Exception("Out of memory.");
             }
 
-            const uint16_t* rawdata     = (const uint16_t*)img.data;
+            const uint16_t* rawdata   = (const uint16_t*)img.data;
             size_t numpixelcomponents = img.size / sizeof(uint16_t);
 
             for (size_t i = 0; i < numpixelcomponents; i++)
