@@ -10,13 +10,15 @@ add_executable(${PROJECT_NAME})
 dkp_target_generate_symbol_list(${PROJECT_NAME})
 
 include(FetchContent)
-find_package(Git QUIET REQUIRED)
+find_package(Git QUIET)
 find_package(Patch REQUIRED)
 find_package(PkgConfig REQUIRED)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_options(${PROJECT_NAME} PRIVATE
-    -Wall -Wno-psabi -Wextra
+    -Wall -Wextra -Wno-psabi
     $<$<CONFIG:Debug>:-Og>
     $<$<CONFIG:Release>:-O2>
     $<$<COMPILE_LANGUAGE:CXX>:-fexceptions -fno-rtti>
@@ -30,35 +32,43 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
 set(APP_TITLE "LÖVE Potion")
 if(GIT_FOUND AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
     execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short HEAD
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
         OUTPUT_VARIABLE COMMIT_HASH
         ERROR_QUIET
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND COMMIT_HASH)
+        set(APP_TITLE "${APP_TITLE} (${COMMIT_HASH})")
+    endif()
 endif()
-string(APPEND ${APP_TITLE} $<$<CONFIG:Debug>:" (${COMMIT_HASH})">)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+pkg_check_modules(liblz4  REQUIRED IMPORTED_TARGET liblz4)
+pkg_check_modules(lua51   REQUIRED IMPORTED_TARGET lua51)
+pkg_check_modules(libcurl REQUIRED IMPORTED_TARGET libcurl)
+
+# Static library that links against Lua 5.1
+function(add_lua_library name)
+    add_library(${name} ${ARGN})
+    target_link_libraries(${name} PkgConfig::lua51)
+endfunction()
+
+function(add_library_from_dir name dir)
+    file(GLOB_RECURSE sources  CONFIGURE_DEPENDS "${dir}/*.c" "${dir}/*.cpp")
+    add_library(${name} ${sources})
+    if(ARGN)
+        target_include_directories(${name} PUBLIC ${ARGN})
+    endif()
+endfunction()
+
+add_lua_library(luabit libraries/luabit/bit.c)
+
+add_lua_library(lua53
+    libraries/lua53/l53strlib.c
+    libraries/lua53/lutf8lib.c
+)
 
 set(LUASOCKET_COPY_DIR ${CMAKE_CURRENT_BINARY_DIR})
 file(COPY libraries/luasocket DESTINATION ${LUASOCKET_COPY_DIR})
-
-pkg_check_modules(liblz4 REQUIRED IMPORTED_TARGET liblz4)
-pkg_check_modules(lua51 REQUIRED IMPORTED_TARGET lua51)
-
-# lua51
-add_library(luabit libraries/luabit/bit.c)
-target_link_libraries(luabit PRIVATE PkgConfig::lua51)
-
-# lua53-compat
-add_library(lua53
-    libraries/lua53/l53strlib.c
-    libraries/lua53/l53strlib.h
-    libraries/lua53/lprefix.h
-    libraries/lua53/lutf8lib.c
-    libraries/lua53/lutf8lib.h
-)
-target_link_libraries(lua53 PRIVATE PkgConfig::lua51)
-
 add_library(luasocket
      ${LUASOCKET_COPY_DIR}/luasocket/luasocket.hpp
      ${LUASOCKET_COPY_DIR}/luasocket/luasocket.cpp
@@ -121,76 +131,10 @@ target_link_libraries(luahttps PRIVATE PkgConfig::lua51)
 
 pkg_check_modules(libcurl REQUIRED IMPORTED_TARGET libcurl)
 
-add_library(love_physfs
-    libraries/physfs/physfs.c
-    libraries/physfs/physfs.h
-    libraries/physfs/physfs_archiver_7z.c
-    libraries/physfs/physfs_archiver_csm.c
-    libraries/physfs/physfs_archiver_dir.c
-    libraries/physfs/physfs_archiver_grp.c
-    libraries/physfs/physfs_archiver_hog.c
-    libraries/physfs/physfs_archiver_iso9660.c
-    libraries/physfs/physfs_archiver_mvl.c
-    libraries/physfs/physfs_archiver_qpak.c
-    libraries/physfs/physfs_archiver_slb.c
-    libraries/physfs/physfs_archiver_unpacked.c
-    libraries/physfs/physfs_archiver_vdf.c
-    libraries/physfs/physfs_archiver_wad.c
-    libraries/physfs/physfs_archiver_zip.c
-    libraries/physfs/physfs_byteorder.c
-    libraries/physfs/physfs_casefolding.h
-    libraries/physfs/physfs_internal.h
-    libraries/physfs/physfs_lzmasdk.h
-    libraries/physfs/physfs_miniz.h
-    libraries/physfs/physfs_platforms.h
-    libraries/physfs/physfs_platform_android.c
-    libraries/physfs/physfs_platform_apple.m
-    libraries/physfs/physfs_platform_cafe.c
-    libraries/physfs/physfs_platform_ctr.c
-    libraries/physfs/physfs_platform_hac.c
-    libraries/physfs/physfs_platform_haiku.cpp
-    libraries/physfs/physfs_platform_ogc.c
-    libraries/physfs/physfs_platform_os2.c
-    libraries/physfs/physfs_platform_posix.c
-    libraries/physfs/physfs_platform_qnx.c
-    libraries/physfs/physfs_platform_unix.c
-    libraries/physfs/physfs_platform_windows.c
-    libraries/physfs/physfs_platform_winrt.cpp
-    libraries/physfs/physfs_unicode.c
-)
-
-add_library(wuff
-    libraries/wuff/wuff.c
-    libraries/wuff/wuff.h
-    libraries/wuff/wuff_config.h
-    libraries/wuff/wuff_convert.c
-    libraries/wuff/wuff_convert.h
-    libraries/wuff/wuff_internal.c
-    libraries/wuff/wuff_internal.h
-    libraries/wuff/wuff_memory.c
-)
-
-add_library(noise1234
-    libraries/noise1234/noise1234.cpp
-    libraries/noise1234/noise1234.h
-    libraries/noise1234/simplexnoise1234.cpp
-    libraries/noise1234/simplexnoise1234.h
-)
-
-add_library(lodepng
-    libraries/lodepng/lodepng.cpp
-    libraries/lodepng/lodepng.h
-)
-
-add_library(ddsparse
-    libraries/ddsparse/ddsparse.cpp
-    libraries/ddsparse/ddsparse.h
-    libraries/ddsparse/ddsinfo.h
-)
-
 target_include_directories(${PROJECT_NAME} PRIVATE
     include
     platform
+    libraries/box2d
     libraries/dr
     libraries/qoi
     libraries/stb
@@ -205,6 +149,14 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     libraries/ddsparse
     libraries/simplewebp
 )
+
+add_library_from_dir(love_physfs libraries/physfs)
+add_library_from_dir(wuff        libraries/wuff)
+add_library_from_dir(noise1234   libraries/noise1234)
+add_library_from_dir(lodepng     libraries/lodepng)
+add_library_from_dir(ddsparse    libraries/ddsparse)
+add_library_from_dir(love_box2d  libraries/box2d include libraries)
+
 
 # find source -type f -name \*.cpp | clip
 target_sources(${PROJECT_NAME} PRIVATE
@@ -315,6 +267,51 @@ target_sources(${PROJECT_NAME} PRIVATE
     source/modules/math/wrap_MathModule.cpp
     source/modules/math/wrap_RandomGenerator.cpp
     source/modules/math/wrap_Transform.cpp
+    source/modules/physics/Body.cpp
+    source/modules/physics/Joint.cpp
+    source/modules/physics/Shape.cpp
+    source/modules/physics/box2d/World.cpp
+    source/modules/physics/box2d/Contact.cpp
+    source/modules/physics/box2d/Body.cpp
+    source/modules/physics/box2d/Joint.cpp
+    source/modules/physics/box2d/Shape.cpp
+    source/modules/physics/box2d/Physics.cpp
+    source/modules/physics/box2d/wrap_Body.cpp
+    source/modules/physics/box2d/wrap_Contact.cpp
+    source/modules/physics/box2d/wrap_Joint.cpp
+    source/modules/physics/box2d/wrap_Shape.cpp
+    source/modules/physics/box2d/wrap_Physics.cpp
+    source/modules/physics/box2d/wrap_World.cpp
+    source/modules/physics/box2d/shape/CircleShape.cpp
+    source/modules/physics/box2d/shape/wrap_CircleShape.cpp
+    source/modules/physics/box2d/shape/ChainShape.cpp
+    source/modules/physics/box2d/shape/wrap_ChainShape.cpp
+    source/modules/physics/box2d/shape/EdgeShape.cpp
+    source/modules/physics/box2d/shape/wrap_EdgeShape.cpp
+    source/modules/physics/box2d/shape/PolygonShape.cpp
+    source/modules/physics/box2d/shape/wrap_PolygonShape.cpp
+    source/modules/physics/box2d/joint/DistanceJoint.cpp
+    source/modules/physics/box2d/joint/FrictionJoint.cpp
+    source/modules/physics/box2d/joint/GearJoint.cpp
+    source/modules/physics/box2d/joint/MotorJoint.cpp
+    source/modules/physics/box2d/joint/MouseJoint.cpp
+    source/modules/physics/box2d/joint/PrismaticJoint.cpp
+    source/modules/physics/box2d/joint/PulleyJoint.cpp
+    source/modules/physics/box2d/joint/RevoluteJoint.cpp
+    source/modules/physics/box2d/joint/RopeJoint.cpp
+    source/modules/physics/box2d/joint/WeldJoint.cpp
+    source/modules/physics/box2d/joint/WheelJoint.cpp
+    source/modules/physics/box2d/joint/wrap_DistanceJoint.cpp
+    source/modules/physics/box2d/joint/wrap_FrictionJoint.cpp
+    source/modules/physics/box2d/joint/wrap_GearJoint.cpp
+    source/modules/physics/box2d/joint/wrap_MotorJoint.cpp
+    source/modules/physics/box2d/joint/wrap_MouseJoint.cpp
+    source/modules/physics/box2d/joint/wrap_PrismaticJoint.cpp
+    source/modules/physics/box2d/joint/wrap_PulleyJoint.cpp
+    source/modules/physics/box2d/joint/wrap_RevoluteJoint.cpp
+    source/modules/physics/box2d/joint/wrap_RopeJoint.cpp
+    source/modules/physics/box2d/joint/wrap_WeldJoint.cpp
+    source/modules/physics/box2d/joint/wrap_WheelJoint.cpp
     source/modules/sensor/Sensor.cpp
     source/modules/sensor/wrap_Sensor.cpp
     source/modules/sound/Decoder.cpp
@@ -396,4 +393,5 @@ endif()
 target_link_libraries(${PROJECT_NAME} PRIVATE
     ${APP_LIBS} z luabit lua53 ogg modplug luahttps PkgConfig::libcurl luasocket
     love_physfs wuff noise1234 lodepng PkgConfig::lua51 PkgConfig::liblz4
+    love_box2d
 )

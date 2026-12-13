@@ -382,6 +382,10 @@ namespace love
         return true;
     }
 
+    int luax_assert_argc(lua_State* L, int min);
+
+    int luax_assert_argc(lua_State* L, int min, int max);
+
     // #endregion
 
     // #region Debug

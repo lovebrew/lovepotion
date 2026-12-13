@@ -8,30 +8,24 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     __RENDERER_VENDOR__="devkitPro" __RENDERER_DEVICE__="DMP PICA200"
 )
 
-if (Patch_FOUND)
-    message(STATUS "Patching LuaSocket for 3DS")
-    execute_process(COMMAND ${Patch_EXECUTABLE} -d ${LUASOCKET_COPY_DIR}/luasocket/libluasocket -p1 -N -i ${CMAKE_CURRENT_SOURCE_DIR}/libraries/luasocket.patch)
-else()
-    message(FATAL_ERROR "Patch executable not found! Cannot patch LuaSocket for 3DS.")
-endif()
-
-ctr_add_graphics_target(cartridge
-    IMAGE
-    OPTIONS -f rgba8888 -z auto
-    INPUTS "assets/nogame/cartridge.png"
+message(STATUS "Patching LuaSocket for 3DS")
+execute_process(COMMAND ${Patch_EXECUTABLE}
+    -d ${LUASOCKET_COPY_DIR}/luasocket/libluasocket -p1 -N
+    -i ${CMAKE_CURRENT_SOURCE_DIR}/libraries/luasocket.patch
 )
 
-ctr_add_graphics_target(heart
-    IMAGE
-    OPTIONS -f rgba8888 -z auto
-    INPUTS "assets/nogame/heart.png"
-)
+set(NOGAME_IMAGES cartridge heart)
+foreach(image IN LISTS NOGAME_IMAGES)
+    ctr_add_graphics_target(${image}
+        IMAGE
+        OPTIONS -f rgba8888 -z auto
+        INPUTS "assets/nogame/${image}.png"
+    )
+endforeach()
 
 dkp_install_assets(${PROJECT_NAME}_ctr_romfs
     DESTINATION "nogame"
-    TARGETS
-        cartridge
-        heart
+    TARGETS ${NOGAME_IMAGES}
 )
 
 ctr_add_shader_library(main_v_pica

@@ -962,6 +962,24 @@ namespace love
         }
     }
 
+    int luax_assert_argc(lua_State* L, int min)
+    {
+        int argc = lua_gettop(L);
+        if (argc < min)
+            return luaL_error(L, "Incorrect number of arguments. Got [%d], expected at least [%d]", argc,
+                              min);
+
+        return 0;
+    }
+
+    int luax_assert_argc(lua_State* L, int min, int max)
+    {
+        int argc = lua_gettop(L);
+        if (argc < min || argc > max)
+            return luaL_error(L, "Incorrect number of arguments. Got [%d], expected [%d-%d]", argc, min, max);
+
+        return 0;
+    }
     void luax_register_types(lua_State* L, std::span<const lua_CFunction> types)
     {
         for (const auto& registry : types)

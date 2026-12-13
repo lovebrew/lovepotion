@@ -4,14 +4,16 @@ on: [push, pull_request]
 
 jobs:
     build:
+        name: Nintendo Switch (${{ matrix.config }})
         runs-on: ubuntu-latest
 
         strategy:
+            fail-fast: false
             matrix:
                 config: [release, debug]
 
         container:
-            image: docker://devkitpro/devkita64
+            image: devkitpro/devkita64
             options: --cpus 2
 
         steps:
@@ -21,12 +23,11 @@ jobs:
             - name: compile
               run: catnip -T Switch ${{ matrix.config }}
 
-            - id: commit
-              run: echo "short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-
-            - uses: actions/upload-artifact@v7
+            - name: upload
+              uses: actions/upload-artifact@v7
               with:
-                  name: Nintendo Switch-${{ steps.commit.outputs.short }} (${{ matrix.config }})
+                  name: Nintendo Switch-${{ github.sha }} (${{ matrix.config }})
                   path: |
                       build/**/*.elf
                       build/**/*.nro
+                  if-no-files-found: error

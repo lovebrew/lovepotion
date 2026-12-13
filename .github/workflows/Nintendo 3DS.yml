@@ -4,14 +4,16 @@ on: [push, pull_request]
 
 jobs:
     build:
+        name: Nintendo 3DS (${{ matrix.config }})
         runs-on: ubuntu-latest
 
         strategy:
+            fail-fast: false
             matrix:
                 config: [release, debug]
 
         container:
-            image: docker://devkitpro/devkitarm
+            image: devkitpro/devkitarm
             options: --cpus 2
 
         steps:
@@ -21,13 +23,11 @@ jobs:
             - name: compile
               run: catnip -T 3DS ${{ matrix.config }}
 
-            - id: commit
-              run: echo "short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-
             - name: upload
               uses: actions/upload-artifact@v7
               with:
-                  name: Nintendo 3DS-${{ steps.commit.outputs.short }} (${{ matrix.config }})
+                  name: Nintendo 3DS-${{ github.sha }} (${{ matrix.config }})
                   path: |
                       build/**/*.elf
                       build/**/*.3dsx
+                  if-no-files-found: error
