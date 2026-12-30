@@ -4,6 +4,8 @@
 
 #include <exception>
 #include <format>
+#include <string>
+
 
 namespace love
 {

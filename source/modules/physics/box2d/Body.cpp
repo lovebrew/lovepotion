@@ -2,8 +2,11 @@
 #include "common/luax.hpp"
 
 #include "modules/physics/box2d/Body.hpp"
+#include "modules/physics/box2d/Joint.hpp"
 #include "modules/physics/box2d/Physics.hpp"
 #include "modules/physics/box2d/Shape.hpp"
+#include "modules/physics/box2d/wrap_Joint.hpp"
+#include "modules/physics/box2d/wrap_Shape.hpp"
 
 namespace love
 {
@@ -483,8 +486,8 @@ namespace love
                 if (!shape)
                     throw love::Exception("A Shape has escaped Memoizer!");
 
-                // TODO: push shapes!
-
+                luax_pushshape(L, shape);
+                lua_rawseti(L, -2, index);
                 index++;
             } while ((fixtures = fixtures->GetNext()));
 
@@ -506,8 +509,8 @@ namespace love
                 if (!joint)
                     throw love::Exception("A joint has escaped Memoizer!");
 
-                // TODO: push joints!
-
+                luax_pushjoint(L, joint);
+                lua_rawseti(L, -2, index);
                 index++;
             } while ((joints = joints->next));
 
