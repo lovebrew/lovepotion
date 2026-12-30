@@ -494,9 +494,9 @@ namespace love
                 {
                     if (type == Sensor::SENSOR_GYROSCOPE)
                     {
-                        data.push_back(this->status.mplus.acc.x);
-                        data.push_back(this->status.mplus.acc.y);
-                        data.push_back(this->status.mplus.acc.z);
+                        data.push_back(this->status.mplus.vel.x);
+                        data.push_back(this->status.mplus.vel.y);
+                        data.push_back(this->status.mplus.vel.z);
                     }
                     break;
                 }

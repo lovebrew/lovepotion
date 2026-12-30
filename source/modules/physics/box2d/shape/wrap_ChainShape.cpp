@@ -1,4 +1,4 @@
-#include "modules/physics/box2d/shape/Wrap_ChainShape.hpp"
+#include "modules/physics/box2d/shape/wrap_ChainShape.hpp"
 #include "modules/physics/box2d/Physics.hpp"
 
 using namespace love;
